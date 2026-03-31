@@ -1,0 +1,41 @@
+# Secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+
+# Models and large files
+models/
+*.bin
+*.safetensors
+
+# Experiment outputs (keep .gitkeep)
+experiments/runs/*
+!experiments/runs/.gitkeep
+
+# Logs (keep .gitkeep)
+logs/*
+!logs/.gitkeep
+
+# Git worktrees (managed by git, not committed)
+worktrees/
+
+# Paper summaries (auto-generated, keep .gitkeep)
+research/paper_summaries/*
+!research/paper_summaries/.gitkeep
+
+# Downloaded PDFs
+research/pdfs/
+
+# Test and coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# macOS
+.DS_Store
