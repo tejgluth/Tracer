@@ -103,7 +103,7 @@ def spawn_codex_agent(window_name: str, worktree: str, task_file: str,
         return False
 
 
-def run_library_agents():
+def run_library_agents(args=None):
     print(f"\n[{ts()}] Starting library agents...")
     ensure_tmux_session()
 
@@ -116,13 +116,15 @@ def run_library_agents():
 
     n = sum(spawn_codex_agent(*a) for a in agents)
 
-    # Start watchdog in its own tmux window
-    watchdog_log = LOG_DIR / "watchdog.log"
-    run(
-        f"tmux new-window -t {TMUX_SESSION} -n watchdog "
-        f"'python scripts/watchdog.py 2>&1 | tee {watchdog_log}; read'"
-    )
-    print(f"  ✓  [watchdog] auto-failover active (Claude → Codex → Claude)")
+    if not getattr(args, 'skip_watchdog', False):
+        watchdog_log = LOG_DIR / "watchdog.log"
+        run(
+            f"tmux new-window -t {TMUX_SESSION} -n watchdog "
+            f"'cd {ROOT} && python scripts/watchdog.py 2>&1 | tee {watchdog_log}; read'"
+        )
+        print(f"  ✓  [watchdog] auto-failover active (Claude ↔ Codex)")
+    else:
+        print(f"  ✓  [watchdog] skipped (already running)")
 
     print(f"\n  {n}/{len(agents)} agents running in tmux session '{TMUX_SESSION}'")
     print(f"\n  Watch live:")
@@ -208,8 +210,10 @@ def print_status():
 def main():
     load_env()
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["library", "research", "verify", "papers"])
+    parser.add_argument("--mode", choices=["library", "research", "verify", "papers", "test-failover"])
     parser.add_argument("--status", action="store_true")
+    parser.add_argument("--skip-watchdog", action="store_true",
+                        help="Don't spawn watchdog (used when watchdog respawns agents itself)")
     args = parser.parse_args()
 
     if args.status or not args.mode:
@@ -223,13 +227,17 @@ def main():
         return
 
     dispatch = {
-        "library":  run_library_agents,
-        "research": run_research_mode,
-        "verify":   lambda: subprocess.run(
+        "library":      lambda: run_library_agents(args),
+        "research":     run_research_mode,
+        "verify":       lambda: subprocess.run(
             [sys.executable, "verify.py", str(ROOT / "research" / "derivation.md")],
             cwd=ROOT
         ),
-        "papers":   lambda: subprocess.run([sys.executable, "fetch_papers.py"], cwd=ROOT),
+        "papers":       lambda: subprocess.run([sys.executable, "fetch_papers.py"], cwd=ROOT),
+        "test-failover": lambda: subprocess.run(
+            [sys.executable, "scripts/watchdog.py", "--test"],
+            cwd=ROOT
+        ),
     }
     dispatch[args.mode]()
 

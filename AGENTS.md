@@ -3,13 +3,18 @@
 ## Startup — always do this first
 
 You may be starting fresh OR resuming after a Claude Code failover.
-Before taking any action:
-1. Read RESULTS.md completely — check for any FAILOVER EVENT entries at the bottom
-2. Read research/derivation.md — find the last line marked ✓ to know where to resume
-3. Run `python orchestrate.py --status` to see which agents are alive
-4. If agents are stalled, re-spawn: `python orchestrate.py --mode library`
+Before taking any other action, run these commands in order:
 
-Do not restart from Step 1 of the derivation. Always resume from the last verified step.
+    cat RESULTS.md | tail -60
+    cat research/derivation.md | tail -40
+    tmux list-windows -t tracer
+
+Check the RESULTS.md tail for any "FAILOVER" or "RESTORED" entries.
+Find the last line in derivation.md marked ✓ — that is your resume point.
+If agents are missing from tmux list-windows, re-spawn them:
+    python orchestrate.py --mode library --skip-watchdog
+
+Do NOT restart the derivation from Step 1 under any circumstances.
 
 ---
 
