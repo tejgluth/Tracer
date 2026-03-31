@@ -115,6 +115,15 @@ def run_library_agents():
     ]
 
     n = sum(spawn_codex_agent(*a) for a in agents)
+
+    # Start watchdog in its own tmux window
+    watchdog_log = LOG_DIR / "watchdog.log"
+    run(
+        f"tmux new-window -t {TMUX_SESSION} -n watchdog "
+        f"'python scripts/watchdog.py 2>&1 | tee {watchdog_log}; read'"
+    )
+    print(f"  ✓  [watchdog] auto-failover active (Claude → Codex → Claude)")
+
     print(f"\n  {n}/{len(agents)} agents running in tmux session '{TMUX_SESSION}'")
     print(f"\n  Watch live:")
     print(f"    tmux attach -t {TMUX_SESSION}")
@@ -186,8 +195,11 @@ def print_status():
     print("\n  tmux:")
     if tmux_session_exists():
         r = run(f"tmux list-windows -t {TMUX_SESSION}")
-        for line in r.stdout.strip().splitlines():
+        windows = r.stdout.strip()
+        for line in windows.splitlines():
             print(f"    {line}")
+        watchdog_active = "watchdog" in windows
+        print(f"  {'✓' if watchdog_active else '✗'}  watchdog (auto-failover Claude ↔ Codex)")
     else:
         print(f"    no session yet (created automatically on --mode library)")
     print()

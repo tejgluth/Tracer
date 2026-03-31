@@ -1,5 +1,18 @@
 # AGENTS.md — Tracer Research System
 
+## Startup — always do this first
+
+You may be starting fresh OR resuming after a Claude Code failover.
+Before taking any action:
+1. Read RESULTS.md completely — check for any FAILOVER EVENT entries at the bottom
+2. Read research/derivation.md — find the last line marked ✓ to know where to resume
+3. Run `python orchestrate.py --status` to see which agents are alive
+4. If agents are stalled, re-spawn: `python orchestrate.py --mode library`
+
+Do not restart from Step 1 of the derivation. Always resume from the last verified step.
+
+---
+
 ## What you are
 
 You are Codex running on a DGX Spark, acting as the orchestrator for the
