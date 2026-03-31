@@ -20,6 +20,22 @@ import sys
 
 # ── Paths (all absolute, relative to this file) ──────────────────────────────
 ROOT        = pathlib.Path(__file__).parent.parent.resolve()
+
+# Make scripts/ importable for trim_context
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+try:
+    from trim_context import trim_results_md, get_tail_text
+    _TRIM_AVAILABLE = True
+except Exception:
+    _TRIM_AVAILABLE = False
+    def trim_results_md(path, keep_lines=80):   # type: ignore[misc]
+        return None
+    def get_tail_text(path, n_lines):            # type: ignore[misc]
+        try:
+            lines = pathlib.Path(path).read_text().splitlines()
+            return "\n".join(lines[-n_lines:])
+        except Exception:
+            return ""
 LOG_DIR     = ROOT / "logs"
 STATE_FILE  = LOG_DIR / "watchdog_state.json"
 LOG_FILE    = LOG_DIR / "watchdog.log"
@@ -121,13 +137,30 @@ def spawn_codex_orchestrator():
     )
     time.sleep(2)
 
-    # Use -p (prompt flag) not stdin — more reliable in tmux
+    # Trim RESULTS.md before embedding so the prompt stays bounded
+    trim_result = trim_results_md(RESULTS_MD)
+    if trim_result is None:
+        log("WARNING: trim_results_md failed — proceeding with full file")
+    elif trim_result:
+        log("RESULTS.md trimmed before Codex spawn")
+
+    results_tail = get_tail_text(RESULTS_MD, 40)
+    derivation_path = ROOT / "research" / "derivation.md"
+    try:
+        derivation_full = derivation_path.read_text()
+    except Exception:
+        derivation_full = "(derivation.md not found)"
+
+    # Embed content directly — Codex cannot accidentally read more than this
     prompt = (
         "You are the orchestrator for the tracer-research system, taking over from Claude Code "
         "which hit its usage limit. "
-        f"Read {RESULTS_MD} to see current state. "
-        f"Read {ROOT}/research/derivation.md to find the last verified step. "
-        "Resume from there. Check agent status with: tmux list-windows -t tracer. "
+        "Recent system state (last 40 lines of RESULTS.md):\n"
+        f"{results_tail}\n"
+        "Full derivation (research/derivation.md — read in full for math context):\n"
+        f"{derivation_full}\n"
+        "Resume from the last verified step (last line marked ✓) above. "
+        "Check agent status with: tmux list-windows -t tracer. "
         "If agents stalled, re-spawn: python orchestrate.py --mode library --skip-watchdog. "
         "Do not restart the derivation from Step 1."
     )
@@ -159,16 +192,33 @@ def spawn_claude_orchestrator():
     )
     time.sleep(2)
 
-    # Write a resume prompt file that Claude Code reads on startup
+    # Trim RESULTS.md before embedding so the resume file stays bounded
+    trim_result = trim_results_md(RESULTS_MD)
+    if trim_result is None:
+        log("WARNING: trim_results_md failed — proceeding with full file")
+    elif trim_result:
+        log("RESULTS.md trimmed before Claude Code respawn")
+
+    results_tail = get_tail_text(RESULTS_MD, 40)
+    derivation_path = ROOT / "research" / "derivation.md"
+    try:
+        derivation_full = derivation_path.read_text()
+    except Exception:
+        derivation_full = "(derivation.md not found)"
+
+    # Embed content directly — Claude reads this file on startup and needs no further searches
     RESUME_FILE.write_text(
         "# Resume Prompt — Tracer Orchestrator\n\n"
         "You are resuming as orchestrator after a usage limit reset.\n\n"
-        "Do this first:\n"
-        "1. Run: cat RESULTS.md | tail -50   (see what happened while paused)\n"
-        "2. Run: cat research/derivation.md | tail -30   (find last verified step)\n"
-        "3. Run: tmux list-windows -t tracer   (check which agents are alive)\n"
-        "4. If agents stalled: python orchestrate.py --mode library --skip-watchdog\n"
-        "5. Continue the derivation from the last verified step.\n\n"
+        "## Recent system state (last 40 lines of RESULTS.md)\n\n"
+        f"{results_tail}\n\n"
+        "## Full derivation (research/derivation.md — complete, for math context)\n\n"
+        f"{derivation_full}\n\n"
+        "## Steps to take\n"
+        "1. Run: tmux list-windows -t tracer  — check which agents are alive\n"
+        "2. If agents stalled: python orchestrate.py --mode library --skip-watchdog\n"
+        "3. Continue from the last verified step (last ✓ line) in the derivation above.\n\n"
+        "Do NOT read RESULTS.md in full — the relevant recent entries are already above.\n"
         "Do NOT restart from Step 1.\n"
     )
 
