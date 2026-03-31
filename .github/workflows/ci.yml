@@ -19,7 +19,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install --quiet sympy pytest
+          pip install --quiet numpy sympy pytest
           pip install --quiet -e . --no-deps
 
       - name: Syntax check
