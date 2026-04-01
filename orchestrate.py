@@ -86,14 +86,15 @@ def spawn_codex_agent(window_name: str, worktree: str, task_file: str,
     # Kill existing window with this name if present
     run(f"tmux kill-window -t {TMUX_SESSION}:{window_name} 2>/dev/null")
 
-    # Spawn agent: cd to worktree, pipe task file into codex, run fully autonomous
-    cmd = (
-        f"tmux new-window -t {TMUX_SESSION} -n {window_name} "
-        f"'cd {worktree_path} && "
-        f"echo \"=== Agent: {window_name} starting ==\" && "
+    # Spawn agent: cd to worktree, run codex, commit work on exit
+    inner = (
+        f"cd {worktree_path} && "
+        f"echo '=== Agent: {window_name} starting ===' && "
         f"codex --model {model} --full-auto < {task_path}; "
-        f"echo \"=== Agent: {window_name} finished — press enter ==\" && read'"
+        f"cd {ROOT} && bash scripts/git_push.sh 'agent-{window_name}-done'; "
+        f"echo '=== Agent {window_name} finished — press enter ==='; read"
     )
+    cmd = f"tmux new-window -t {TMUX_SESSION} -n {window_name} '{inner}'"
     result = run(cmd)
     if result.returncode == 0:
         print(f"  ✓  [{window_name}] spawned  (model: {model})")

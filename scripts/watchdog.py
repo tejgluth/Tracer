@@ -17,6 +17,7 @@ import pathlib
 import datetime
 import json
 import sys
+import hashlib
 
 # ── Paths (all absolute, relative to this file) ──────────────────────────────
 ROOT        = pathlib.Path(__file__).parent.parent.resolve()
@@ -241,7 +242,7 @@ def spawn_claude_orchestrator():
 def update_last_output(state: dict, output: str) -> dict:
     """Track whether pane output is changing (detects silence)."""
     prev = state.get("last_pane_hash")
-    curr = str(hash(output))
+    curr = hashlib.md5(output.encode(), usedforsecurity=False).hexdigest()
     if curr != prev:
         state["last_output_at"] = datetime.datetime.now().isoformat()
         state["last_pane_hash"] = curr
